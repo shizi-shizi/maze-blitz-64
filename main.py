@@ -20,7 +20,7 @@ def _load_t2():
     return _t2
 
 
-def _solve(b, c, w, n):
+def _solve(b, r, c, w, n):
     si, ei = b.find(83), b.find(69)
     sr, sc = divmod(si, w)
     er, ec = divmod(ei, w)
@@ -29,7 +29,6 @@ def _solve(b, c, w, n):
     manh = dr + dc
     if manh == 1:
         return 1
-
     r0, r1 = (sr, er) if sr <= er else (er, sr)
     c0, c1 = (sc, ec) if sc <= ec else (ec, sc)
     if (not dc or b.find(35, sr * w + c0, sr * w + c1 + 1) < 0) and (
@@ -38,7 +37,6 @@ def _solve(b, c, w, n):
         return manh
     if dr and dc and b.find(35, er * w + c0, er * w + c1 + 1) < 0 and 35 not in b[r0 * w + sc : r1 * w + sc + 1 : w]:
         return manh
-
     if dr and dc and manh >= 10:
         sr_s = w if er > sr else -w
         sc_s = 1 if ec > sc else -1
@@ -57,28 +55,23 @@ def _solve(b, c, w, n):
                 break
         else:
             return manh
-
     if _t2 is not None and n > 2500:
-        return _t2(b, c, w, n, si, ei, manh)
-
+        return _t2(b, r, c, w, n, si, ei)
     ob, osi, oei = b, si, ei
     n1 = n - 1
     if si + ei < n:
         b = b[::-1]
         si = n1 - si
         ei = n1 - ei
-
     m = int(b.translate(_T), 2)
     fs, ps, ds = 1 << (n1 - si), 0, 0
     fe, pe, de = 1 << (n1 - ei), 0, 0
     pd = manh & 1
     it = 0
-
     while True:
         it += 1
         if it == 2 or (it > 2 and fs.bit_length() > fe.bit_length()):
             fs, ps, ds, fe, pe, de = fe, pe, de, fs, ps, ds
-
         f1 = ((fs << 1) | (fs >> 1) | (fs << w) | (fs >> w)) & (m ^ ps)
         f2 = ((f1 << 1) | (f1 >> 1) | (f1 << w) | (f1 >> w)) & (m ^ fs)
         f3 = ((f2 << 1) | (f2 >> 1) | (f2 << w) | (f2 >> w)) & (m ^ f1)
@@ -87,19 +80,16 @@ def _solve(b, c, w, n):
         f6 = ((f5 << 1) | (f5 >> 1) | (f5 << w) | (f5 >> w)) & (m ^ f4)
         f7 = ((f6 << 1) | (f6 >> 1) | (f6 << w) | (f6 >> w)) & (m ^ f5)
         f8 = ((f7 << 1) | (f7 >> 1) | (f7 << w) | (f7 >> w)) & (m ^ f6)
-
         if (ds + 1 + de) & 1 == pd:
             if (f1 | f3 | f5 | f7) & fe:
                 return ds + de + (1 if f1 & fe else 3 if f3 & fe else 5 if f5 & fe else 7)
         elif (f2 | f4 | f6 | f8) & fe:
             return ds + de + (2 if f2 & fe else 4 if f4 & fe else 6 if f6 & fe else 8)
-
         if not f8:
             return -1
         ps, fs, ds = f7, f8, ds + 8
-
-        if it == 2 and n > 2500 and fs.bit_count() <= 6 and fe.bit_count() <= 6:
-            return (_t2 or _load_t2())(ob, c, w, n, osi, oei, manh)
+        if it == 4 and n > 2500 and fs.bit_count() <= 4 and fe.bit_count() <= 4:
+            return (_t2 or _load_t2())(ob, r, c, w, n, osi, oei)
 
 
 def solve_bytes(data):
@@ -120,7 +110,7 @@ def solve_bytes(data):
         p = nl + 1
         w = c + 1
         n = r * w
-        app(str(solve(data[p : p + n], c, w, n)))
+        app(str(solve(data[p : p + n], r, c, w, n)))
         p += n
     return ("\n".join(out) + "\n").encode("ascii")
 
@@ -139,7 +129,6 @@ def main():
         chunks.append(ch)
     os.close(ifd)
     res = solve_bytes(chunks[0] if len(chunks) == 1 else b"".join(chunks))
-
     stem = name[:-3] if name.endswith(".in") else name
     ofd = os.open(out_dir + "/" + stem + ".out", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
     view = memoryview(res)

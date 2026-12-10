@@ -2,7 +2,7 @@ _T = b"0" * 46 + b"1" + b"0" * 22 + b"1" + b"0" * 13 + b"1" + b"0" * 172
 
 
 def _walk(b, c, w, dn, u, p, tgt):
-    """Collapse a forced degree-1 corridor with C horizontal and vertical run jumps."""
+    """Collapse a forced degree-1 corridor with C horizontal and vertical jumps."""
     k = 1
     if u == tgt:
         return tgt, 1
@@ -70,7 +70,6 @@ def _walk(b, c, w, dn, u, p, tgt):
                     k += m
                     p = sv + w
                     u = sv
-
         nx = -1
         q = 0
         for v in (u - 1, u + 1, u - w if u >= w else -1, u + w if u < dn else -1):
@@ -88,7 +87,7 @@ def _walk(b, c, w, dn, u, p, tgt):
         u = nx
 
 
-def solve_t2(b, c, w, n, si, ei, manh):
+def solve_t2(b, r, c, w, n, si, ei):
     dn = n - w
     sn = en = -1
     sd = ed = 0
@@ -104,7 +103,6 @@ def solve_t2(b, c, w, n, si, ei, manh):
             ed += 1
     if not ed:
         return -1
-
     base = 0
     if sd == 1:
         si, dp = _walk(b, c, w, dn, sn, si, ei)
@@ -120,13 +118,12 @@ def solve_t2(b, c, w, n, si, ei, manh):
         if ei == -2:
             return -1
         base += dp
-
+    sr, sc = divmod(si, w)
+    er, ec = divmod(ei, w)
+    dr = sr - er if sr >= er else er - sr
+    dc = sc - ec if sc >= ec else ec - sc
+    manh = dr + dc
     if base:
-        sr, sc = divmod(si, w)
-        er, ec = divmod(ei, w)
-        dr = sr - er if sr >= er else er - sr
-        dc = sc - ec if sc >= ec else ec - sc
-        manh = dr + dc
         if manh == 1:
             return base + 1
         r0, r1 = (sr, er) if sr <= er else (er, sr)
@@ -137,27 +134,23 @@ def solve_t2(b, c, w, n, si, ei, manh):
             return base + manh
         if dr and dc and b.find(35, er * w + c0, er * w + c1 + 1) < 0 and 35 not in b[r0 * w + sc : r1 * w + sc + 1 : w]:
             return base + manh
-
     pd = manh & 1
     n1 = n - 1
     if si + ei < n:
         b = b[::-1]
         si = n1 - si
         ei = n1 - ei
-
     om = int(b.translate(_T), 2)
     pad = 9 * w
     mar = 8 * w
     shr = 18 * w
-    uwin = n > 17 * w
-
-    if uwin:
+    uw = n > 17 * w
+    if uw:
         b0 = n1 - si
         lo = 0 if b0 <= pad else b0 - pad
         hi = n if b0 + pad + 1 >= n else b0 + pad + 1
         ms = (om >> lo) & ((1 << (hi - lo)) - 1)
         fs, ps, ds, bs, es = 1 << (b0 - lo), 0, 0, lo, hi
-
         b1 = n1 - ei
         lo = 0 if b1 <= pad else b1 - pad
         hi = n if b1 + pad + 1 >= n else b1 + pad + 1
@@ -166,19 +159,16 @@ def solve_t2(b, c, w, n, si, ei, manh):
     else:
         fs, ps, ds, bs, ms, es = 1 << (n1 - si), 0, 0, 0, om, n
         fe, pe, de, be, me, ee = 1 << (n1 - ei), 0, 0, 0, om, n
-
     it = 0
     while True:
         it += 1
         if it == 2 or (it > 2 and fs.bit_length() > fe.bit_length()):
             fs, ps, ds, bs, ms, es, fe, pe, de, be, me, ee = fe, pe, de, be, me, ee, fs, ps, ds, bs, ms, es
-
-        if uwin and (es - bs < n or bs > 0):
+        if uw and (es - bs < n or bs > 0):
             fh = fs.bit_length()
             fl = (fs & -fs).bit_length() - 1
             if (fl < mar and bs > 0) or (bs + fh + mar > es and es < n) or fl > shr or es - bs - fh > shr:
-                alo = bs + fl
-                nb = 0 if alo <= pad else alo - pad
+                nb = 0 if bs + fl <= pad else bs + fl - pad
                 ne = n if bs + fh + pad >= n else bs + fh + pad
                 if nb != bs or ne != es:
                     ms = (om >> nb) & ((1 << (ne - nb)) - 1)
@@ -192,7 +182,6 @@ def solve_t2(b, c, w, n, si, ei, manh):
                         ps <<= sh
                     ps &= ms
                     bs, es = nb, ne
-
         f1 = ((fs << 1) | (fs >> 1) | (fs << w) | (fs >> w)) & (ms ^ ps)
         f2 = ((f1 << 1) | (f1 >> 1) | (f1 << w) | (f1 >> w)) & (ms ^ fs)
         f3 = ((f2 << 1) | (f2 >> 1) | (f2 << w) | (f2 >> w)) & (ms ^ f1)
@@ -201,7 +190,6 @@ def solve_t2(b, c, w, n, si, ei, manh):
         f6 = ((f5 << 1) | (f5 >> 1) | (f5 << w) | (f5 >> w)) & (ms ^ f4)
         f7 = ((f6 << 1) | (f6 >> 1) | (f6 << w) | (f6 >> w)) & (ms ^ f5)
         f8 = ((f7 << 1) | (f7 >> 1) | (f7 << w) | (f7 >> w)) & (ms ^ f6)
-
         if bs < be + fe.bit_length() and be < es:
             fr = fe << (be - bs) if be >= bs else fe >> (bs - be)
             if (ds + 1 + de) & 1 == pd:
@@ -209,7 +197,6 @@ def solve_t2(b, c, w, n, si, ei, manh):
                     return base + ds + de + (1 if f1 & fr else 3 if f3 & fr else 5 if f5 & fr else 7)
             elif (f2 | f4 | f6 | f8) & fr:
                 return base + ds + de + (2 if f2 & fr else 4 if f4 & fr else 6 if f6 & fr else 8)
-
         if not f8:
             return -1
         ps, fs, ds = f7, f8, ds + 8
