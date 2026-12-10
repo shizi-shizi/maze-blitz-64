@@ -1,12 +1,12 @@
 import os
 
-_TRANS = bytes(49 if i in (46, 69, 83) else 48 for i in range(256))
+_TRANS = b"0" * 46 + b"1" + b"0" * 22 + b"1" + b"0" * 13 + b"1" + b"0" * 172
 
 
 def _walk_forced(
     block: bytes, c: int, stride: int, dn_lim: int, cur: int, prev: int, target: int
 ) -> tuple[int, int]:
-    """Collapse a forced degree-1 corridor, jumping straight segments in C."""
+    """Collapse a forced degree-1 corridor, jumping straight runs with C bytes ops."""
     steps = 1
     if cur == target:
         return target, 1
@@ -27,8 +27,10 @@ def _walk_forced(
                 ):
                     return target, steps + seg
             mid = end - 1 - cur
-            if mid >= 4 and (cur < stride or b_count(35, cur - stride, end - 1 - stride) == mid) and (
-                cur >= dn_lim or b_count(35, cur + stride, end - 1 + stride) == mid
+            if (
+                mid >= 4
+                and (cur < stride or b_count(35, cur - stride, end - 1 - stride) == mid)
+                and (cur >= dn_lim or b_count(35, cur + stride, end - 1 + stride) == mid)
             ):
                 steps += mid
                 prev = end - 2
@@ -44,8 +46,10 @@ def _walk_forced(
                 ):
                     return target, steps + seg
             mid = cur - start
-            if mid >= 4 and (cur < stride or b_count(35, start + 1 - stride, cur + 1 - stride) == mid) and (
-                cur >= dn_lim or b_count(35, start + 1 + stride, cur + 1 + stride) == mid
+            if (
+                mid >= 4
+                and (cur < stride or b_count(35, start + 1 - stride, cur + 1 - stride) == mid)
+                and (cur >= dn_lim or b_count(35, start + 1 + stride, cur + 1 + stride) == mid)
             ):
                 steps += mid
                 prev = start + 1
@@ -58,11 +62,17 @@ def _walk_forced(
             if rows >= 5:
                 if col == tc and cur < target < cur + rows * stride:
                     seg = (target - cur) // stride
-                    if block[cur - 1 : target - 1 : stride].count(35) == seg and block[cur + 1 : target + 1 : stride].count(35) == seg:
+                    if (
+                        block[cur - 1 : target - 1 : stride].count(35) == seg
+                        and block[cur + 1 : target + 1 : stride].count(35) == seg
+                    ):
                         return target, steps + seg
                 mid = rows - 1
                 ev = cur + mid * stride
-                if block[cur - 1 : ev - 1 : stride].count(35) == mid and block[cur + 1 : ev + 1 : stride].count(35) == mid:
+                if (
+                    block[cur - 1 : ev - 1 : stride].count(35) == mid
+                    and block[cur + 1 : ev + 1 : stride].count(35) == mid
+                ):
                     steps += mid
                     prev = ev - stride
                     cur = ev
@@ -75,33 +85,42 @@ def _walk_forced(
                 sv = cur - (rows - 1) * stride
                 if col == tc and sv <= target < cur:
                     seg = (cur - target) // stride
-                    if block[target + stride - 1 : cur + stride - 1 : stride].count(35) == seg and block[target + stride + 1 : cur + stride + 1 : stride].count(35) == seg:
+                    if (
+                        block[target + stride - 1 : cur + stride - 1 : stride].count(35) == seg
+                        and block[target + stride + 1 : cur + stride + 1 : stride].count(35) == seg
+                    ):
                         return target, steps + seg
                 mid = rows - 1
-                if block[sv + stride - 1 : cur + stride - 1 : stride].count(35) == mid and block[sv + stride + 1 : cur + stride + 1 : stride].count(35) == mid:
+                if (
+                    block[sv + stride - 1 : cur + stride - 1 : stride].count(35) == mid
+                    and block[sv + stride + 1 : cur + stride + 1 : stride].count(35) == mid
+                ):
                     steps += mid
                     prev = sv + stride
                     cur = sv
 
         nxt = -1
         cnt = 0
-        v = cur - 1
-        if v != prev and block[v] > 35:
-            nxt = v; cnt = 1
-        v = cur + 1
-        if v != prev and block[v] > 35:
-            if cnt: return cur, steps
-            nxt = v; cnt = 1
+        for v in (cur - 1, cur + 1):
+            if v != prev and block[v] > 35:
+                if cnt:
+                    return cur, steps
+                nxt = v
+                cnt = 1
         if cur >= stride:
             v = cur - stride
             if v != prev and block[v] > 35:
-                if cnt: return cur, steps
-                nxt = v; cnt = 1
+                if cnt:
+                    return cur, steps
+                nxt = v
+                cnt = 1
         if cur < dn_lim:
             v = cur + stride
             if v != prev and block[v] > 35:
-                if cnt: return cur, steps
-                nxt = v; cnt = 1
+                if cnt:
+                    return cur, steps
+                nxt = v
+                cnt = 1
         if cnt == 0:
             return -2, steps
         steps += 1
@@ -109,6 +128,21 @@ def _walk_forced(
             return target, steps
         prev = cur
         cur = nxt
+
+
+def _lpath_clear(block: bytes, stride: int, sr: int, sc: int, er: int, ec: int, dr: int, dc: int) -> bool:
+    r_lo, r_hi = (sr, er) if sr <= er else (er, sr)
+    c_lo, c_hi = (sc, ec) if sc <= ec else (ec, sc)
+    if (dc == 0 or block.find(35, sr * stride + c_lo, sr * stride + c_hi + 1) == -1) and (
+        dr == 0 or 35 not in block[r_lo * stride + ec : r_hi * stride + ec + 1 : stride]
+    ):
+        return True
+    if dr and dc:
+        return (
+            block.find(35, er * stride + c_lo, er * stride + c_hi + 1) == -1
+            and 35 not in block[r_lo * stride + sc : r_hi * stride + sc + 1 : stride]
+        )
+    return False
 
 
 def _solve_maze(block: bytes, c: int, stride: int, length: int) -> int:
@@ -121,43 +155,50 @@ def _solve_maze(block: bytes, c: int, stride: int, length: int) -> int:
     manh = dr + dc
     if manh == 1:
         return 1
-
-    r_lo = sr if sr <= er else er
-    r_hi = er if sr <= er else sr
-    c_lo = sc if sc <= ec else ec
-    c_hi = ec if sc <= ec else sc
-    if (dc == 0 or block.find(35, sr * stride + c_lo, sr * stride + c_hi + 1) == -1) and (
-        dr == 0 or 35 not in block[r_lo * stride + ec : r_hi * stride + ec + 1 : stride]
-    ):
-        return manh
-    if dr and dc and block.find(35, er * stride + c_lo, er * stride + c_hi + 1) == -1 and 35 not in block[r_lo * stride + sc : r_hi * stride + sc + 1 : stride]:
+    if _lpath_clear(block, stride, sr, sc, er, ec, dr, dc):
         return manh
 
     dn_lim = length - stride
-    s_nxt = -1; s_deg = 0
-    if block[si - 1] > 35: s_nxt = si - 1; s_deg = 1
-    if block[si + 1] > 35: s_nxt = si + 1; s_deg += 1
-    if si >= stride and block[si - stride] > 35: s_nxt = si - stride; s_deg += 1
-    if si < dn_lim and block[si + stride] > 35: s_nxt = si + stride; s_deg += 1
-    if s_deg == 0: return -1
+    s_nxt = -1
+    s_deg = 0
+    if block[si - 1] > 35:
+        s_nxt = si - 1; s_deg = 1
+    if block[si + 1] > 35:
+        s_nxt = si + 1; s_deg += 1
+    if si >= stride and block[si - stride] > 35:
+        s_nxt = si - stride; s_deg += 1
+    if si < dn_lim and block[si + stride] > 35:
+        s_nxt = si + stride; s_deg += 1
+    if s_deg == 0:
+        return -1
 
-    e_nxt = -1; e_deg = 0
-    if block[ei - 1] > 35: e_nxt = ei - 1; e_deg = 1
-    if block[ei + 1] > 35: e_nxt = ei + 1; e_deg += 1
-    if ei >= stride and block[ei - stride] > 35: e_nxt = ei - stride; e_deg += 1
-    if ei < dn_lim and block[ei + stride] > 35: e_nxt = ei + stride; e_deg += 1
-    if e_deg == 0: return -1
+    e_nxt = -1
+    e_deg = 0
+    if block[ei - 1] > 35:
+        e_nxt = ei - 1; e_deg = 1
+    if block[ei + 1] > 35:
+        e_nxt = ei + 1; e_deg += 1
+    if ei >= stride and block[ei - stride] > 35:
+        e_nxt = ei - stride; e_deg += 1
+    if ei < dn_lim and block[ei + stride] > 35:
+        e_nxt = ei + stride; e_deg += 1
+    if e_deg == 0:
+        return -1
 
     base_d = 0
     if s_deg == 1:
         si, ds_pre = _walk_forced(block, c, stride, dn_lim, s_nxt, si, ei)
-        if si == ei: return ds_pre
-        if si == -2: return -1
+        if si == ei:
+            return ds_pre
+        if si == -2:
+            return -1
         base_d = ds_pre
     if e_deg == 1:
         ei, de_pre = _walk_forced(block, c, stride, dn_lim, e_nxt, ei, si)
-        if ei == si: return base_d + de_pre
-        if ei == -2: return -1
+        if ei == si:
+            return base_d + de_pre
+        if ei == -2:
+            return -1
         base_d += de_pre
 
     if base_d:
@@ -166,20 +207,16 @@ def _solve_maze(block: bytes, c: int, stride: int, length: int) -> int:
         dr = sr - er if sr >= er else er - sr
         dc = sc - ec if sc >= ec else ec - sc
         manh = dr + dc
-        if manh == 1: return base_d + 1
-        r_lo = sr if sr <= er else er; r_hi = er if sr <= er else sr
-        c_lo = sc if sc <= ec else ec; c_hi = ec if sc <= ec else sc
-        if (dc == 0 or block.find(35, sr * stride + c_lo, sr * stride + c_hi + 1) == -1) and (
-            dr == 0 or 35 not in block[r_lo * stride + ec : r_hi * stride + ec + 1 : stride]
-        ):
-            return base_d + manh
-        if dr and dc and block.find(35, er * stride + c_lo, er * stride + c_hi + 1) == -1 and 35 not in block[r_lo * stride + sc : r_hi * stride + sc + 1 : stride]:
+        if manh == 1:
+            return base_d + 1
+        if _lpath_clear(block, stride, sr, sc, er, ec, dr, dc):
             return base_d + manh
 
     if dr and dc and manh >= 12:
         step_r = stride if er > sr else -stride
         step_c = 1 if ec > sc else -1
-        cur = si; rc_rem = dr; cc_rem = dc
+        cur = si
+        rc_rem, cc_rem = dr, dc
         while rc_rem or cc_rem:
             if rc_rem >= cc_rem and rc_rem and block[cur + step_r] > 35:
                 cur += step_r; rc_rem -= 1
@@ -265,12 +302,11 @@ def _solve_maze(block: bytes, c: int, stride: int, length: int) -> int:
                     if f3 & fe_rel: return base_d + ds + 3 + de
                     if f5 & fe_rel: return base_d + ds + 5 + de
                     return base_d + ds + 7 + de
-            else:
-                if (f2 | f4 | f6 | f8) & fe_rel:
-                    if f2 & fe_rel: return base_d + ds + 2 + de
-                    if f4 & fe_rel: return base_d + ds + 4 + de
-                    if f6 & fe_rel: return base_d + ds + 6 + de
-                    return base_d + ds + 8 + de
+            elif (f2 | f4 | f6 | f8) & fe_rel:
+                if f2 & fe_rel: return base_d + ds + 2 + de
+                if f4 & fe_rel: return base_d + ds + 4 + de
+                if f6 & fe_rel: return base_d + ds + 6 + de
+                return base_d + ds + 8 + de
 
         if not f8:
             return -1
