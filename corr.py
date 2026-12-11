@@ -2,74 +2,65 @@ _T = b"0" * 46 + b"1" + b"0" * 22 + b"1" + b"0" * 13 + b"1" + b"0" * 172
 
 
 def _walk(b, c, w, dn, u, p, tgt):
-    """Collapse a forced degree-1 corridor with C horizontal and vertical jumps."""
-    k = 1
+    """Collapse a forced degree-1 corridor with strided branch-stopping jumps."""
     if u == tgt:
         return tgt, 1
-    bf, br, bc = b.find, b.rfind, b.count
-    tc = tgt % w
+    k = 1
+    bf, br, tr = b.find, b.rfind, _T
     while True:
         d = u - p
         if d == 1:
-            e = (u // w) * w + c
-            x = bf(35, u, e)
-            if x >= 0:
-                e = x
-            if u < tgt < e:
-                s = tgt - u
-                if (u < w or bc(35, u - w, tgt - w) == s) and (u >= dn or bc(35, u + w, tgt + w) == s):
-                    return tgt, k + s
-            m = e - 1 - u
-            if m >= 4 and (u < w or bc(35, u - w, e - 1 - w) == m) and (u >= dn or bc(35, u + w, e - 1 + w) == m):
-                k += m
-                p = e - 2
-                u = e - 1
+            re = (u // w) * w + c
+            x = bf(35, u, re)
+            lim = re if x < 0 else x
+            m = lim - u
+            if m >= 3:
+                s1 = b[u - w : lim - w].translate(tr).find(49) if u >= w else -1
+                s2 = b[u + w : lim + w].translate(tr).find(49) if u < dn else -1
+                j = s1 if s2 < 0 or (0 <= s1 < s2) else s2
         elif d == -1:
-            a = (u // w) * w
-            x = br(35, a, u + 1)
-            if x >= 0:
-                a = x + 1
-            if a <= tgt < u:
-                s = u - tgt
-                if (u < w or bc(35, tgt + 1 - w, u + 1 - w) == s) and (u >= dn or bc(35, tgt + 1 + w, u + 1 + w) == s):
-                    return tgt, k + s
-            m = u - a
-            if m >= 4 and (u < w or bc(35, a + 1 - w, u + 1 - w) == m) and (u >= dn or bc(35, a + 1 + w, u + 1 + w) == m):
-                k += m
-                p = a + 1
-                u = a
+            rs = (u // w) * w
+            x = br(35, rs, u)
+            lo = rs if x < 0 else x + 1
+            m = u - lo + 1
+            if m >= 3:
+                s1 = b[lo - w : u + 1 - w].translate(tr).rfind(49) if u >= w else -1
+                s2 = b[lo + w : u + 1 + w].translate(tr).rfind(49) if u < dn else -1
+                mx = s1 if s1 >= s2 else s2
+                j = -1 if mx < 0 else m - 1 - mx
         elif d == w:
             col = u % w
             cs = b[u::w]
             x = cs.find(35)
-            rows = len(cs) if x < 0 else x
-            if rows >= 5:
-                if col == tc and u < tgt < u + rows * w:
-                    s = (tgt - u) // w
-                    if b[u - 1 : tgt - 1 : w].count(35) == s and b[u + 1 : tgt + 1 : w].count(35) == s:
-                        return tgt, k + s
-                m = rows - 1
-                ev = u + m * w
-                if b[u - 1 : ev - 1 : w].count(35) == m and b[u + 1 : ev + 1 : w].count(35) == m:
-                    k += m
-                    p = ev - w
-                    u = ev
-        elif d == -w:
+            m = len(cs) if x < 0 else x
+            if m >= 3:
+                lim = u + m * w
+                s1 = b[u - 1 : lim - 1 : w].translate(tr).find(49) if col > 0 else -1
+                s2 = b[u + 1 : lim + 1 : w].translate(tr).find(49) if col + 1 < c else -1
+                j = s1 if s2 < 0 or (0 <= s1 < s2) else s2
+        else:
             col = u % w
             cs = b[col : u + 1 : w]
             x = cs.rfind(35)
-            rows = len(cs) if x < 0 else len(cs) - 1 - x
-            if rows >= 5:
-                sv = u - (rows - 1) * w
-                if col == tc and sv <= tgt < u:
-                    s = (u - tgt) // w
-                    if b[tgt + w - 1 : u + w - 1 : w].count(35) == s and b[tgt + w + 1 : u + w + 1 : w].count(35) == s:
-                        return tgt, k + s
-                m = rows - 1
-                if b[sv + w - 1 : u + w - 1 : w].count(35) == m and b[sv + w + 1 : u + w + 1 : w].count(35) == m:
-                    k += m
-                    p = sv + w
-                    u = sv
+            lo = col if x < 0 else col + (x + 1) * w
+            m = len(cs) if x < 0 else len(cs) - 1 - x
+            if m >= 3:
+                s1 = b[lo - 1 : u : w].translate(tr).rfind(49) if col > 0 else -1
+                s2 = b[lo + 1 : u + 2 : w].translate(tr).rfind(49) if col + 1 < c else -1
+                mx = s1 if s1 >= s2 else s2
+                j = -1 if mx < 0 else m - 1 - mx
+        if m >= 3:
+            diff = tgt - u
+            if j < 0:
+                if diff % d == 0 and 0 < diff // d < m:
+                    return tgt, k + diff // d
+                return -2, k
+            if j > 0:
+                if diff % d == 0 and 1 <= diff // d <= j:
+                    return tgt, k + diff // d
+                p = u + (j - 1) * d
+                u += j * d
+                k += j
         nx = -1
         q = 0
         for v in (u - 1, u + 1, u - w if u >= w else -1, u + w if u < dn else -1):

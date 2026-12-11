@@ -40,22 +40,23 @@ def _solve(b, r, c, w, n):
     if dr and dc and manh >= 10:
         sr_s = w if er > sr else -w
         sc_s = 1 if ec > sc else -1
-        u, rr, cc = si, dr, dc
-        while rr or cc:
-            if rr >= cc and rr and b[u + sr_s] > 35:
-                u += sr_s
-                rr -= 1
-            elif cc and b[u + sc_s] > 35:
-                u += sc_s
-                cc -= 1
-            elif rr and b[u + sr_s] > 35:
-                u += sr_s
-                rr -= 1
+        for u, rs, cs in ((si, sr_s, sc_s), (ei, -sr_s, -sc_s)):
+            rr, cc = dr, dc
+            while rr or cc:
+                if rr >= cc and b[u + rs] > 35:
+                    u += rs
+                    rr -= 1
+                elif cc and b[u + cs] > 35:
+                    u += cs
+                    cc -= 1
+                elif rr and b[u + rs] > 35:
+                    u += rs
+                    rr -= 1
+                else:
+                    break
             else:
-                break
-        else:
-            return manh
-    if _t2 is not None and n > 2500:
+                return manh
+    if _t2 is not None and n > 800:
         return _t2(b, r, c, w, n, si, ei)
     ob, osi, oei = b, si, ei
     n1 = n - 1
@@ -88,7 +89,7 @@ def _solve(b, r, c, w, n):
         if not f8:
             return -1
         ps, fs, ds = f7, f8, ds + 8
-        if it == 4 and n > 2500 and fs.bit_count() <= 4 and fe.bit_count() <= 4:
+        if it == 4 and n > 1500 and fs.bit_count() <= 4 and fe.bit_count() <= 4:
             return (_t2 or _load_t2())(ob, r, c, w, n, osi, oei)
 
 
